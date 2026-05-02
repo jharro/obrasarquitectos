@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArchHub v2 - Control de Obra</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* [TUS ESTILOS SE MANTIENEN IGUAL] */
+        :root {
+            --blueprint-navy: #14213D;
+            --concrete-gray: #F0F2F5;
+            --steel-gray: #8A94A6;
+            --safety-yellow: #FCA311;
+            --success-green: #2EBA6F;
+            --danger-red: #D0021B;
+            --white: #FFFFFF;
+            --text-main: #333333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--concrete-gray);
+            color: var(--text-main);
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+
+        header {
+            background-color: var(--blueprint-navy); color: var(--white);
+            padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10;
+        }
+
+        header h1 { font-size: 1.5rem; letter-spacing: 1px; }
+        header h1 span { color: var(--safety-yellow); }
+
+        .container { display: flex; flex: 1; overflow: hidden; }
+
+        aside {
+            width: 300px; background-color: var(--white); border-right: 1px solid #E1E5EB;
+            overflow-y: auto; display: flex; flex-direction: column;
+        }
+
+        .project-item { padding: 1.2rem 1.5rem; border-bottom: 1px solid #E1E5EB; cursor: pointer; transition: all 0.2s ease; }
+        .project-item.active { background-color: #E8EDF5; border-left: 4px solid var(--safety-yellow); }
+        .project-item h3 { font-size: 0.95rem; margin-bottom: 4px; color: var(--blueprint-navy); }
+        .project-item .prog-text { font-family: 'Roboto Mono', monospace; font-size: 0.85rem; font-weight: bold; color: var(--safety-yellow); }
+
+        main { flex: 1; padding: 1.5rem 2rem; overflow-y: auto; }
+        .dashboard-header { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-end; }
+        
+        .timeline-container { background: var(--white); padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .timeline { display: flex; justify-content: space-between; position: relative; }
+        .timeline::before { content: ''; position: absolute; top: 15px; left: 0; right: 0; height: 3px; background: #E1E5EB; z-index: 1; }
+        .timeline-progress { position: absolute; top: 15px; left: 0; height: 3px; background: var(--safety-yellow); z-index: 2; transition: width 0.5s ease; }
+
+        .phase { position: relative; z-index: 3; text-align: center; width: 20%; }
+        .phase .dot { width: 30px; height: 30px; background: #E1E5EB; border-radius: 50%; margin: 0 auto 8px auto; border: 3px solid var(--white); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: bold; }
+        .phase.completed .dot { background: var(--success-green); color: white; }
+        .phase.active .dot { background: var(--safety-yellow); color: var(--blueprint-navy); }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi-card { background: var(--white); padding: 1.2rem; border-radius: 8px; border-left: 4px solid var(--blueprint-navy); }
+        .kpi-value { font-family: 'Roboto Mono', monospace; font-size: 1.5rem; font-weight: 700; margin-top: 5px; }
+        .kpi-card.warning { border-left-color: var(--danger-red); }
+
+        .details-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1.5rem; }
+        .panel { background: var(--white); padding: 1.5rem; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0.6rem 0.5rem; text-align: left; border-bottom: 1px solid #F0F2F5; font-size: 0.85rem; }
+
+        .status-badge { padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: bold; }
+        .status-ok { background: #E3FCEF; color: #006644; }
+        .status-low { background: #FFEBEB; color: #BF0E08; }
+
+        .blueprint-view { height: 180px; width: 100%; border-radius: 6px; background-color: #1a4f8b; display: flex; align-items: center; justify-content: center; border: 2px solid var(--blueprint-navy); color: white; font-family: 'Roboto Mono'; font-weight: bold; }
+        .photo-view { height: 200px; width: 100%; border-radius: 6px; background-color: #ddd; background-size: cover; background-position: center; }
+
+        /* Estilo para el overlay de carga */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(20, 33, 61, 0.9); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 9999; color: white;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid #f3f3f3;
+            border-top: 5px solid var(--safety-yellow); border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <p>Sincronizando con Google Sheets...</p>
+    </div>
+
+    <header>
+        <h1>Arch<span>Hub</span> v2</h1>
+        <div>Supervisor: <strong id="supervisor-name">---</strong></div>
+    </header>
+
+    <div class="container">
+        <aside id="sidebar-projects"></aside>
+        <main>
+            <div class="dashboard-header">
+                <div>
+                    <h2 id="view-title">Seleccione un proyecto</h2>
+                    <div id="view-location">📍 ---</div>
+                </div>
+                <div id="view-id" style="font-family: 'Roboto Mono'; font-weight: bold;">PRJ-000</div>
+            </div>
+
+            <div class="timeline-container">
+                <div class="timeline">
+                    <div class="timeline-progress" id="timeline-bar"></div>
+                    <div class="phase" id="ph-0"><div class="dot">1</div><span>Excavación</span></div>
+                    <div class="phase" id="ph-1"><div class="dot">2</div><span>Cimentación</span></div>
+                    <div class="phase" id="ph-2"><div class="dot">3</div><span>Estructura</span></div>
+                    <div class="phase" id="ph-3"><div class="dot">4</div><span>Mampostería</span></div>
+                    <div class="phase" id="ph-4"><div class="dot">5</div><span>Acabados</span></div>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card"><div>AVANCE FÍSICO</div><div class="kpi-value"><span id="view-progress">0</span>%</div></div>
+                <div class="kpi-card"><div>PPTO. APROBADO</div><div class="kpi-value" id="view-budget">$0</div></div>
+                <div class="kpi-card" id="card-spent"><div>PPTO. EJECUTADO</div><div class="kpi-value" id="view-spent">$0</div></div>
+            </div>
+
+            <div class="details-grid">
+                <div class="panel">
+                    <h3>Control de Materiales</h3>
+                    <table id="materials-table">
+                        <thead><tr><th>Cód</th><th>Insumo</th><th>Und</th><th>Req</th><th>Obra</th><th>Estado</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="panel">
+                    <h3>Registro Técnico</h3>
+                    <div class="blueprint-view" id="blueprint-label">PLANO</div>
+                    <h3 style="margin-top:15px">Foto de Avance</h3>
+                    <div class="photo-view" id="view-photo"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // PEGA AQUÍ TU URL DE IMPLEMENTACIÓN DE GOOGLE APPS SCRIPT
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzqe1_fxFLuXeA3fl7Iz1HAHrj7ShxBvNr_FtRkK-WFlCn42JzElhEWwTgK80uD0oGyAQ/exec"; 
+
+        let MASTER_DATA = { projects: [], inventory: [] };
+        const fmt = (v) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(v);
+
+        // Nueva lógica de carga para GitHub
+        window.onload = async () => {
+            try {
+                const response = await fetch(WEB_APP_URL);
+                const data = await response.json();
+                
+                if(data.error) throw new Error(data.error);
+
+                MASTER_DATA = data;
+                renderSidebar(data.projects);
+                if(data.projects.length > 0) renderDashboard(data.projects[0]);
+                
+                // Ocultar loader
+                document.getElementById('loader').style.display = 'none';
+
+            } catch (error) {
+                alert("Error al conectar con la base de datos: " + error.message);
+                console.error(error);
+            }
+        };
+
+        function renderSidebar(projects) {
+            const container = document.getElementById('sidebar-projects');
+            container.innerHTML = projects.map((p, i) => `
+                <div class="project-item ${i===0?'active':''}" onclick="selectProject(this, ${i})">
+                    <h3>${p.name}</h3>
+                    <span>${p.loc}</span>
+                    <div class="prog-text">${p.progress.toFixed(1)}%</div>
+                </div>
+            `).join('');
+        }
+
+        window.selectProject = (el, idx) => {
+            document.querySelectorAll('.project-item').forEach(p => p.classList.remove('active'));
+            el.classList.add('active');
+            renderDashboard(MASTER_DATA.projects[idx]);
+        };
+
+        function renderDashboard(p) {
+            document.getElementById('view-title').innerText = p.name;
+            document.getElementById('view-location').innerText = "📍 " + p.loc;
+            document.getElementById('view-id').innerText = p.id;
+            document.getElementById('view-progress').innerText = p.progress.toFixed(1);
+            document.getElementById('view-budget').innerText = fmt(p.budget);
+            document.getElementById('view-spent').innerText = fmt(p.spent);
+            document.getElementById('supervisor-name').innerText = p.supervisor;
+            document.getElementById('blueprint-label').innerText = "PLANO: " + p.idPlano;
+            document.getElementById('view-photo').style.backgroundImage = `url('${p.photo}')`;
+
+            const step = 100 / 4;
+            document.getElementById('timeline-bar').style.width = (p.currentPhaseIndex * step) + "%";
+            for(let i=0; i<5; i++) {
+                const el = document.getElementById('ph-'+i);
+                el.className = 'phase ' + (i < p.currentPhaseIndex ? 'completed' : (i === p.currentPhaseIndex ? 'active' : ''));
+            }
+
+            const cardSpent = document.getElementById('card-spent');
+            const pSpent = (p.spent / p.budget) * 100;
+            cardSpent.classList.toggle('warning', pSpent > p.progress + 5);
+
+            const items = MASTER_DATA.inventory.filter(i => i.projectId === p.id);
+            document.querySelector('#materials-table tbody').innerHTML = items.map(m => `
+                <tr>
+                    <td>${m.code}</td>
+                    <td><strong>${m.name}</strong></td>
+                    <td>${m.unit}</td>
+                    <td>${m.req}</td>
+                    <td>${m.got}</td>
+                    <td><span class="status-badge ${m.status==='PEDIDO URGENTE'?'status-low':'status-ok'}">${m.status}</span></td>
+                </tr>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
